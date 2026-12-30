@@ -1,0 +1,32 @@
+name: Verify and publish the 2026–2027 report
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-report.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Hotel-Xiang/global-ai-governance-2026-2027'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the original ZIP and publish its six files once
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f release-1.b64 ]]; then exit 0; fi
+          archive="$RUNNER_TEMP/report.zip"
+          cat release-{1..4}.b64 | base64 --decode > "$archive"
+          echo "4302ed9fb3dc94a405d5379ea0029882ce3f8b40b038e84724928dacaf26f484  $archive" | sha256sum -c -
+          files=(index.html README.md AI-Governance-2026-2027-{EN,ZH}.{html,pdf})
+          for file in "${files[@]}"; do test ! -e "$file"; done
+          unzip -t "$archive"
+          unzip -n "$archive" "${files[@]}"
+          git add -- "${files[@]}"
+          git rm -- release-{1..4}.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish verified bilingual HTML and PDF reports"
+          git push origin HEAD:main
